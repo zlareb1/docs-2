@@ -4613,6 +4613,7 @@
                   {
                     "group": "Memory",
                     "pages": [
+                      "integrations/memory/clickhouse-loom",
                       "integrations/memory/memori"
                     ]
                   },

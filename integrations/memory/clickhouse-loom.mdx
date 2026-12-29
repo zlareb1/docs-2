@@ -1,0 +1,57 @@
+---
+title: ClickHouse Loom
+description: Store Agno user memories on a self-hosted ClickHouse Loom server, shared across agents and sessions.
+---
+
+[ClickHouse Loom](https://github.com/ClickHouse/loom) is an open source (Apache-2.0), self-hosted server for agent memory, a code index and documents on ClickHouse. Its Python SDK ships `LoomMemoryDb`, which implements Agno's user-memory database methods, so a `MemoryManager` reads and writes memories in Loom.
+
+## Prerequisites
+
+A running Loom server. The [quickstart](https://loom.clickhouse.com/docs/getting-started/quickstart) installer starts a single-user server with Docker at `http://localhost:7777`, which needs no token. For a team server, set `LOOM_BASE_URL` and `LOOM_API_KEY`.
+
+```shell
+uv pip install -U 'clickhouse-loom[agno]' openai
+```
+
+## Example
+
+Give the agent a `MemoryManager` backed by `LoomMemoryDb`. The agent adds the user's memories to its context and, with agentic memory on, saves new ones:
+
+```python
+from agno.agent import Agent
+from agno.db.schemas.memory import UserMemory
+from agno.memory import MemoryManager
+from agno.models.openai import OpenAIChat
+from loom import SyncAgent
+from loom.integrations.agno import LoomMemoryDb
+
+# dev/local is the namespace of a single-user install
+with SyncAgent(org="dev", namespace="local", agent="assistant") as loom_agent:
+    manager = MemoryManager(db=LoomMemoryDb(loom_agent, user_id="alice"))
+    manager.add_user_memory(UserMemory(memory="Prefers aisle seats"), user_id="alice")
+
+    agent = Agent(
+        model=OpenAIChat(id="gpt-5.2"),
+        memory_manager=manager,
+        enable_agentic_memory=True,
+    )
+    agent.print_response("Which seat should I book?", user_id="alice")
+```
+
+## Key Features
+
+- **Shared memory**: Every agent with access to the Loom namespace reads the same user memories, across sessions and processes.
+- **Native records kept**: Each memory keeps its id, topics, agent and team attribution and timestamps, so Agno's filters, sorting and pagination work.
+- **Self-hosted**: Memories stay in your own Loom deployment. The adapter adds no other database, cache or vector store.
+
+## Notes
+
+- Use one `LoomMemoryDb` per end user, and pass that user to manager and agent calls. A call for a different user is refused.
+- `store=` (default `default`) separates applications that share a user.
+- `LoomMemoryDb` covers user memories only. Configure the agent's session database separately if you need one.
+
+## Resources
+
+- [ClickHouse Loom Agno guide](https://loom.clickhouse.com/docs/features/integrations/frameworks#agno)
+- [ClickHouse Loom on GitHub](https://github.com/ClickHouse/loom)
+- [clickhouse-loom on PyPI](https://pypi.org/project/clickhouse-loom/)
